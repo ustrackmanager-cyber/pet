@@ -173,7 +173,8 @@ namespace DesktopPet
                 Brain.Update(dt, workArea, Scanner.Obstacles);
             }
 
-            _renderer.RenderFrame(_dib.Bitmap, Brain.GaitPhase, Brain.GaitStrength, Brain.TiltDegrees, Brain.FacingRight);
+            _renderer.RenderFrame(_dib.Bitmap, Brain.GaitPhase, Brain.GaitStrength, Brain.TiltDegrees, Brain.FacingRight,
+                Brain.Activity, Brain.ActivityPhase);
             Present();
         }
 

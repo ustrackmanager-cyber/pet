@@ -6,6 +6,10 @@ namespace DesktopPet
     internal enum PetState { Walking, Climbing, Falling, Idle }
     internal enum ClimbAxis { Up, Down }
 
+    /// Idle-only vignette layered on top of PetState.Idle: which little
+    /// routine the pet is doing while it's paused, if any.
+    internal enum PetActivity { None, Squat, DumbbellCurl }
+
     /// Drives where the pet is and what it's doing. Treats the taskbar-top
     /// (the primary monitor's work area) as the floor and other applications'
     /// windows as platforms/walls: it walks along the floor or a window's
@@ -29,6 +33,8 @@ namespace DesktopPet
         public double GaitPhase { get; private set; }
         public double GaitStrength { get; private set; } = 1;
         public double TiltDegrees { get; private set; }
+        public PetActivity Activity { get; private set; } = PetActivity.None;
+        public double ActivityPhase { get; private set; }
 
         private int _direction = 1;      // +1 right/up, -1 left/down
         private double _platformLeft, _platformRight, _platformY;
@@ -215,9 +221,17 @@ namespace DesktopPet
         private void UpdateIdle(double dt, WRect workArea, List<WRect> obstacles)
         {
             _idleTimer -= dt;
+            double phaseSpeed = Activity switch
+            {
+                PetActivity.Squat => 4.4,
+                PetActivity.DumbbellCurl => 6.6,
+                _ => 0,
+            };
+            ActivityPhase += dt * phaseSpeed;
             AdvanceGait(dt, 0);
             if (_idleTimer <= 0)
             {
+                Activity = PetActivity.None;
                 State = PetState.Walking;
             }
         }
@@ -226,13 +240,34 @@ namespace DesktopPet
         {
             if (_rng.NextDouble() < dt * 0.04)
             {
-                _idleTimer = 1 + _rng.NextDouble() * 2.5;
-                State = PetState.Idle;
+                BeginIdle();
             }
             else if (_rng.NextDouble() < dt * 0.02)
             {
                 _direction *= -1;
             }
+        }
+
+        private void BeginIdle()
+        {
+            double roll = _rng.NextDouble();
+            if (roll < 0.35)
+            {
+                Activity = PetActivity.None;
+                _idleTimer = 1 + _rng.NextDouble() * 2.0;
+            }
+            else if (roll < 0.68)
+            {
+                Activity = PetActivity.Squat;
+                _idleTimer = 2.6 + _rng.NextDouble() * 2.2;
+            }
+            else
+            {
+                Activity = PetActivity.DumbbellCurl;
+                _idleTimer = 2.4 + _rng.NextDouble() * 2.4;
+            }
+            ActivityPhase = 0;
+            State = PetState.Idle;
         }
 
         private void BeginFalling()
