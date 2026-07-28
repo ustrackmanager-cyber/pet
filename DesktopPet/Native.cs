@@ -290,7 +290,12 @@ namespace DesktopPet
         public const uint WM_COMMAND = 0x0111;
         public const uint WM_RBUTTONUP = 0x0205;
         public const uint WM_LBUTTONUP = 0x0202;
+        public const uint WM_LBUTTONDOWN = 0x0201;
+        public const uint WM_NCHITTEST = 0x0084;
         public const uint WM_APP = 0x8000;
         public const uint WM_TRAYCALLBACK = WM_APP + 1;
+
+        public const int HTCLIENT = 1;
+        public const int HTTRANSPARENT = -1;
     }
 }

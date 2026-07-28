@@ -25,6 +25,8 @@ namespace DesktopPet
         private static double _lastElapsed;
         private static int _tickCounter;
         private static IntPtr _trayIconHandle;
+        private static int _windowScreenX;
+        private static int _windowScreenY;
 
         [STAThread]
         private static void Main()
@@ -37,7 +39,13 @@ namespace DesktopPet
             IntPtr hInstance = Native.GetModuleHandle(null);
             RegisterWindowClass(hInstance);
 
-            int exStyle = Native.WS_EX_LAYERED | Native.WS_EX_TRANSPARENT | Native.WS_EX_TOOLWINDOW
+            // No WS_EX_TRANSPARENT: that would make the whole rectangular
+            // window click-through unconditionally. Instead WM_NCHITTEST
+            // below does per-pixel hit testing against the current frame's
+            // alpha channel, so only the visibly-drawn character is
+            // clickable and the rest of the (mostly transparent) canvas
+            // still passes clicks through to whatever is underneath.
+            int exStyle = Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW
                         | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOPMOST;
 
             _hwnd = Native.CreateWindowEx(
@@ -184,6 +192,8 @@ namespace DesktopPet
 
             int x = (int)Math.Round(Brain.X - PetRenderer.CanvasWidth / 2.0);
             int y = (int)Math.Round(Brain.Y - PetRenderer.GroundY);
+            _windowScreenX = x;
+            _windowScreenY = y;
 
             var dst = new POINT { X = x, Y = y };
             var src = new POINT { X = 0, Y = 0 };
@@ -216,12 +226,40 @@ namespace DesktopPet
             }
         }
 
+        /// True only for pixels the current frame actually drew opaque, so
+        /// the window catches clicks on the visible character but stays
+        /// click-through everywhere else in its (mostly transparent)
+        /// bounding rectangle.
+        private static bool HitsCharacter(int screenX, int screenY)
+        {
+            if (_dib is null) return false;
+            int localX = screenX - _windowScreenX;
+            int localY = screenY - _windowScreenY;
+            if (localX < 0 || localY < 0 || localX >= PetRenderer.CanvasWidth || localY >= PetRenderer.CanvasHeight)
+            {
+                return false;
+            }
+            return _dib.Bitmap.GetPixel(localX, localY).A > 20;
+        }
+
         private static IntPtr WndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
         {
             switch (msg)
             {
                 case Native.WM_TIMER:
                     if (wParam == (IntPtr)AnimationTimerId) Tick();
+                    return IntPtr.Zero;
+
+                case Native.WM_NCHITTEST:
+                {
+                    long coords = lParam.ToInt64();
+                    int screenX = unchecked((short)(coords & 0xFFFF));
+                    int screenY = unchecked((short)((coords >> 16) & 0xFFFF));
+                    return (IntPtr)(HitsCharacter(screenX, screenY) ? Native.HTCLIENT : Native.HTTRANSPARENT);
+                }
+
+                case Native.WM_LBUTTONDOWN:
+                    Brain.TriggerActivity();
                     return IntPtr.Zero;
 
                 case Native.WM_TRAYCALLBACK:

@@ -28,6 +28,11 @@ namespace DesktopPet
         private const double PetHeight = PetRenderer.GroundY;
         private const double LookAhead = 16;
 
+        /// A candidate wall whose edge lands within this many pixels of the
+        /// work area's own left/right boundary is treated as the screen
+        /// edge itself, not a climbable window side -- never climbed.
+        private const double ScreenEdgeMargin = 6;
+
         private readonly Random _rng = new();
 
         public double X { get; private set; }
@@ -258,9 +263,19 @@ namespace DesktopPet
             }
         }
 
-        private void BeginIdle()
+        /// Immediately interrupts normal walking/idling and performs one of
+        /// the idle vignettes (never the plain idle sway), for click-to-play.
+        /// Ignored while climbing or falling, where forcing a grounded pose
+        /// would look broken.
+        public void TriggerActivity()
         {
-            double roll = _rng.NextDouble();
+            if (State != PetState.Walking && State != PetState.Idle) return;
+            BeginIdle(excludeNone: true);
+        }
+
+        private void BeginIdle(bool excludeNone = false)
+        {
+            double roll = excludeNone ? 0.10 + _rng.NextDouble() * 0.90 : _rng.NextDouble();
             if (roll < 0.10)
             {
                 Activity = PetActivity.None;
@@ -365,10 +380,12 @@ namespace DesktopPet
 
                 if (_direction > 0 && r.Left >= x - 2 && r.Left <= x + LookAhead + 2)
                 {
+                    if (r.Left <= workArea.Left + ScreenEdgeMargin) continue; // don't scale the screen's own edge
                     if (best is null || r.Left < best.Value.x) best = (r.Left, r);
                 }
                 else if (_direction < 0 && r.Right <= x + 2 && r.Right >= x - LookAhead - 2)
                 {
+                    if (r.Right >= workArea.Right - ScreenEdgeMargin) continue;
                     if (best is null || r.Right > best.Value.x) best = (r.Right, r);
                 }
             }

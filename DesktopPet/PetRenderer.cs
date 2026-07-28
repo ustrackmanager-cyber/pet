@@ -202,7 +202,7 @@ namespace DesktopPet
             var foot = new PointF((float)(hip.X + sweep), (float)(GroundY - swing));
 
             float liftFrac = Lift <= 0 ? 0 : (float)(swing / Lift);
-            float bendOut = 6f + 12f * liftFrac;
+            float bendOut = -(6f + 12f * liftFrac);
 
             DrawLimb(g, hip, foot, bendOut, LimbKind.Leg, bendAlong: 0.52f);
         }
