@@ -8,7 +8,11 @@ namespace DesktopPet
 
     /// Idle-only vignette layered on top of PetState.Idle: which little
     /// routine the pet is doing while it's paused, if any.
-    internal enum PetActivity { None, Squat, DumbbellCurl, Wave, JumpingJack, Stretch }
+    internal enum PetActivity { None, Squat, DumbbellCurl, Wave, JumpingJack, Stretch, Eat, ThrowMoney }
+
+    /// Which snack PetActivity.Eat is currently eating, chosen once when
+    /// that activity starts so it stays the same food for the whole bite.
+    internal enum FoodKind { Watermelon, Pizza }
 
     /// Drives where the pet is and what it's doing. Treats the taskbar-top
     /// (the primary monitor's work area) as the floor and other applications'
@@ -35,6 +39,7 @@ namespace DesktopPet
         public double TiltDegrees { get; private set; }
         public PetActivity Activity { get; private set; } = PetActivity.None;
         public double ActivityPhase { get; private set; }
+        public FoodKind Food { get; private set; } = FoodKind.Watermelon;
 
         private int _direction = 1;      // +1 right/up, -1 left/down
         private double _platformLeft, _platformRight, _platformY;
@@ -128,7 +133,7 @@ namespace DesktopPet
         {
             _decisionCooldown = 0.5;
             double roll = _rng.NextDouble();
-            if (roll < 0.55 || wallRect.Top >= Y - 24)
+            if (roll < 0.35 || wallRect.Top >= Y - 24)
             {
                 // Turn around -- either by choice, or because the wall is too
                 // low to climb (its top is at/near the ground already).
@@ -228,6 +233,8 @@ namespace DesktopPet
                 PetActivity.Wave => 3.0,
                 PetActivity.JumpingJack => 5.2,
                 PetActivity.Stretch => 1.0,
+                PetActivity.Eat => 2.4,
+                PetActivity.ThrowMoney => 4.6,
                 _ => 0,
             };
             ActivityPhase += dt * phaseSpeed;
@@ -241,7 +248,7 @@ namespace DesktopPet
 
         private void MaybeGoIdle(double dt)
         {
-            if (_rng.NextDouble() < dt * 0.04)
+            if (_rng.NextDouble() < dt * 0.06)
             {
                 BeginIdle();
             }
@@ -254,35 +261,46 @@ namespace DesktopPet
         private void BeginIdle()
         {
             double roll = _rng.NextDouble();
-            if (roll < 0.18)
+            if (roll < 0.10)
             {
                 Activity = PetActivity.None;
                 _idleTimer = 1 + _rng.NextDouble() * 2.0;
             }
-            else if (roll < 0.34)
+            else if (roll < 0.25)
             {
                 Activity = PetActivity.Squat;
                 _idleTimer = 2.6 + _rng.NextDouble() * 2.2;
             }
-            else if (roll < 0.50)
+            else if (roll < 0.40)
             {
                 Activity = PetActivity.DumbbellCurl;
                 _idleTimer = 2.4 + _rng.NextDouble() * 2.4;
             }
-            else if (roll < 0.67)
+            else if (roll < 0.53)
             {
                 Activity = PetActivity.Wave;
                 _idleTimer = 1.8 + _rng.NextDouble() * 1.6;
             }
-            else if (roll < 0.84)
+            else if (roll < 0.66)
             {
                 Activity = PetActivity.JumpingJack;
                 _idleTimer = 2.8 + _rng.NextDouble() * 2.0;
             }
-            else
+            else if (roll < 0.79)
             {
                 Activity = PetActivity.Stretch;
                 _idleTimer = 3.0 + _rng.NextDouble() * 2.0;
+            }
+            else if (roll < 0.92)
+            {
+                Activity = PetActivity.Eat;
+                Food = _rng.NextDouble() < 0.5 ? FoodKind.Watermelon : FoodKind.Pizza;
+                _idleTimer = 3.2 + _rng.NextDouble() * 2.4;
+            }
+            else
+            {
+                Activity = PetActivity.ThrowMoney;
+                _idleTimer = 2.6 + _rng.NextDouble() * 2.0;
             }
             ActivityPhase = 0;
             State = PetState.Idle;

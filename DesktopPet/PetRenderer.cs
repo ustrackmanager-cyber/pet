@@ -121,7 +121,7 @@ namespace DesktopPet
         /// while gaitStrength is 0.
         /// Draws into `target`, which must be CanvasWidth x CanvasHeight.
         public void RenderFrame(Bitmap target, double phase, double gaitStrength, double tiltDegrees, bool facingRight,
-            PetActivity activity, double activityPhase)
+            PetActivity activity, double activityPhase, FoodKind food = FoodKind.Watermelon)
         {
             using var g = Graphics.FromImage(target);
             g.Clear(Color.Transparent);
@@ -155,6 +155,14 @@ namespace DesktopPet
             else if (grounded && activity == PetActivity.Stretch)
             {
                 DrawStretch(g, activityPhase);
+            }
+            else if (grounded && activity == PetActivity.Eat)
+            {
+                DrawEat(g, activityPhase, food);
+            }
+            else if (grounded && activity == PetActivity.ThrowMoney)
+            {
+                DrawThrowMoney(g, activityPhase);
             }
             else
             {
@@ -239,8 +247,8 @@ namespace DesktopPet
 
             float kneeBendOut = 10f + 14f * depth;
             const float KneeAlong = 0.5f;
-            PointF kneeL = BentJoint(hipL, footL, -kneeBendOut, KneeAlong);
-            PointF kneeR = BentJoint(hipR, footR, kneeBendOut, KneeAlong);
+            PointF kneeL = BentJoint(hipL, footL, kneeBendOut, KneeAlong);
+            PointF kneeR = BentJoint(hipR, footR, -kneeBendOut, KneeAlong);
             DrawLimbSegments(g, hipL, kneeL, footL, LimbKind.Leg);
             DrawLimbSegments(g, hipR, kneeR, footR, LimbKind.Leg);
 
@@ -337,6 +345,155 @@ namespace DesktopPet
             DrawSwingArm(g, sr, armAngle, mirror: 1, armLen: 42, elbowBend: -1.5f);
         }
 
+        /// Stands still, brings a snack up to mouth height and back down
+        /// rhythmically with one arm while the other hangs relaxed.
+        private void DrawEat(Graphics g, double activityPhase, FoodKind food)
+        {
+            DrawTorso(g, ShoulderL, ShoulderR, HipL, HipR);
+
+            var footL = new PointF(HipL.X, (float)GroundY);
+            var footR = new PointF(HipR.X, (float)GroundY);
+            DrawLimb(g, HipL, footL, 0, LimbKind.Leg);
+            DrawLimb(g, HipR, footR, 0, LimbKind.Leg);
+
+            DrawSwingArm(g, ShoulderL, 0.15, mirror: -1, armLen: 34, elbowBend: 4f);
+
+            float bite = (float)((1 - Math.Cos(activityPhase)) / 2); // 0..1..0
+            double angle = 0.35 + bite * 1.5; // hip height up to near the mouth
+            PointF hand = SwingHandPos(ShoulderR, angle, mirror: 1, armLen: 30);
+            DrawLimb(g, ShoulderR, hand, -6f, LimbKind.Arm);
+
+            if (food == FoodKind.Watermelon)
+            {
+                DrawWatermelonSlice(g, hand);
+            }
+            else
+            {
+                DrawPizzaSlice(g, hand);
+            }
+        }
+
+        private void DrawWatermelonSlice(Graphics g, PointF at)
+        {
+            var apex = at;
+            var edge1 = new PointF(at.X - 10f, at.Y - 11f);
+            var arcMid = new PointF(at.X - 2f, at.Y - 19f);
+            var edge2 = new PointF(at.X + 8f, at.Y - 13f);
+
+            Span<PointF> pts = stackalloc PointF[4] { apex, edge1, arcMid, edge2 };
+            using var path = new GraphicsPath();
+            path.AddPolygon(pts.ToArray());
+            using var fleshBrush = new SolidBrush(Color.FromArgb(255, 0xE9, 0x4E, 0x5A));
+            using var fleshPen = new Pen(Color.FromArgb(255, 0xB5, 0x2A, 0x35), 1f);
+            g.FillPath(fleshBrush, path);
+            g.DrawPath(fleshPen, path);
+
+            using var rindPen = new Pen(Color.FromArgb(255, 0x3E, 0x8E, 0x3F), 3f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+            g.DrawLine(rindPen, edge1, arcMid);
+            g.DrawLine(rindPen, arcMid, edge2);
+
+            using var seedBrush = new SolidBrush(Color.FromArgb(255, 0x2B, 0x1B, 0x12));
+            Span<PointF> seeds = stackalloc PointF[4]
+            {
+                new(at.X - 3f, at.Y - 6f), new(at.X + 1f, at.Y - 9f),
+                new(at.X - 6f, at.Y - 10f), new(at.X + 4f, at.Y - 5f),
+            };
+            foreach (PointF s in seeds)
+            {
+                g.FillEllipse(seedBrush, s.X - 1f, s.Y - 1.3f, 2f, 2.6f);
+            }
+        }
+
+        private void DrawPizzaSlice(Graphics g, PointF at)
+        {
+            var apex = at;
+            var edge1 = new PointF(at.X - 8f, at.Y - 16f);
+            var edge2 = new PointF(at.X + 9f, at.Y - 14f);
+
+            Span<PointF> pts = stackalloc PointF[3] { apex, edge1, edge2 };
+            using var path = new GraphicsPath();
+            path.AddPolygon(pts.ToArray());
+            using var cheeseBrush = new SolidBrush(Color.FromArgb(255, 0xF0, 0xB8, 0x4A));
+            using var cheesePen = new Pen(Color.FromArgb(255, 0xB5, 0x7A, 0x1E), 1f);
+            g.FillPath(cheeseBrush, path);
+            g.DrawPath(cheesePen, path);
+
+            using var crustPen = new Pen(Color.FromArgb(255, 0xD9, 0x9A, 0x50), 3.4f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+            g.DrawLine(crustPen, edge1, edge2);
+
+            using var pepBrush = new SolidBrush(Color.FromArgb(255, 0xB5, 0x35, 0x2C));
+            Span<PointF> pepperoni = stackalloc PointF[3]
+            {
+                new(at.X - 2f, at.Y - 7f), new(at.X + 3f, at.Y - 10f), new(at.X - 5f, at.Y - 11f),
+            };
+            foreach (PointF p in pepperoni)
+            {
+                g.FillEllipse(pepBrush, p.X - 1.4f, p.Y - 1.4f, 2.8f, 2.8f);
+            }
+        }
+
+        /// Stands still, one arm flinging outward and down on a repeating
+        /// cycle while a trailing stream of dollar bills flies out from the
+        /// hand and arcs down and away -- a "make it rain" gesture.
+        private void DrawThrowMoney(Graphics g, double activityPhase)
+        {
+            DrawTorso(g, ShoulderL, ShoulderR, HipL, HipR);
+
+            var footL = new PointF(HipL.X, (float)GroundY);
+            var footR = new PointF(HipR.X, (float)GroundY);
+            DrawLimb(g, HipL, footL, 0, LimbKind.Leg);
+            DrawLimb(g, HipR, footR, 0, LimbKind.Leg);
+
+            DrawSwingArm(g, ShoulderL, 0.15, mirror: -1, armLen: 34, elbowBend: 4f);
+
+            double throwAngle = 0.95 + 0.85 * Math.Sin(activityPhase * 2.2);
+            PointF hand = SwingHandPos(ShoulderR, throwAngle, mirror: 1, armLen: 34);
+            DrawLimb(g, ShoulderR, hand, -6f, LimbKind.Arm);
+
+            DrawDollarBills(g, hand, activityPhase);
+        }
+
+        private void DrawDollarBills(Graphics g, PointF hand, double activityPhase)
+        {
+            const int Count = 4;
+            for (int k = 0; k < Count; k++)
+            {
+                double t = Mod(activityPhase * 1.3 - k * (2 * Math.PI / Count), 2 * Math.PI);
+                double p = t / (2 * Math.PI); // 0 = just thrown, 1 = about to loop
+                if (p > 0.92) continue;
+
+                float dist = (float)(p * 46);
+                float fall = (float)(p * p * 30);
+                var billAt = new PointF(hand.X + dist, hand.Y - dist * 0.3f + fall);
+                float rotation = (float)(p * 260 - 30 + k * 35);
+                int alpha = (int)(255 * Math.Min(1, (1 - p) * 1.6));
+                DrawDollarBill(g, billAt, rotation, alpha);
+            }
+        }
+
+        private static void DrawDollarBill(Graphics g, PointF at, float rotationDeg, int alpha)
+        {
+            const float w = 13f, h = 7f;
+            using var billBrush = new SolidBrush(Color.FromArgb(alpha, 0x3B, 0x8F, 0x4A));
+            using var billPen = new Pen(Color.FromArgb(alpha, 0x1F, 0x5C, 0x2A), 0.7f);
+            using var markPen = new Pen(Color.FromArgb(alpha, 255, 255, 255), 0.8f);
+
+            GraphicsState state = g.Save();
+            g.TranslateTransform(at.X, at.Y);
+            g.RotateTransform(rotationDeg);
+            var rect = new RectangleF(-w / 2, -h / 2, w, h);
+            g.FillRectangle(billBrush, rect);
+            g.DrawRectangle(billPen, rect.X, rect.Y, rect.Width, rect.Height);
+            g.DrawEllipse(markPen, -1.6f, -1.6f, 3.2f, 3.2f);
+            g.Restore(state);
+        }
+
+        private static double Mod(double a, double m)
+        {
+            double r = a % m;
+            return r < 0 ? r + m : r;
+        }
+
         /// Straight-ish arm swing used by the non-gait idle vignettes: the
         /// hand sweeps on a fixed-radius arc from the shoulder, where
         /// angleFromDown=0 hangs straight down, pi/2 points out to the side,
@@ -344,10 +501,15 @@ namespace DesktopPet
         /// arm swings out to (-1 left, +1 right).
         private void DrawSwingArm(Graphics g, PointF shoulder, double angleFromDown, float mirror, float armLen, float elbowBend)
         {
-            var hand = new PointF(
+            PointF hand = SwingHandPos(shoulder, angleFromDown, mirror, armLen);
+            DrawLimb(g, shoulder, hand, elbowBend, LimbKind.Arm);
+        }
+
+        private static PointF SwingHandPos(PointF shoulder, double angleFromDown, float mirror, float armLen)
+        {
+            return new PointF(
                 (float)(shoulder.X + mirror * armLen * Math.Sin(angleFromDown)),
                 (float)(shoulder.Y + armLen * Math.Cos(angleFromDown)));
-            DrawLimb(g, shoulder, hand, elbowBend, LimbKind.Arm);
         }
 
         private void DrawDumbbell(Graphics g, PointF hand)

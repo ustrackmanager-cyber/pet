@@ -174,7 +174,7 @@ namespace DesktopPet
             }
 
             _renderer.RenderFrame(_dib.Bitmap, Brain.GaitPhase, Brain.GaitStrength, Brain.TiltDegrees, Brain.FacingRight,
-                Brain.Activity, Brain.ActivityPhase);
+                Brain.Activity, Brain.ActivityPhase, Brain.Food);
             Present();
         }
 
