@@ -8,7 +8,7 @@ namespace DesktopPet
 
     /// Idle-only vignette layered on top of PetState.Idle: which little
     /// routine the pet is doing while it's paused, if any.
-    internal enum PetActivity { None, Squat, DumbbellCurl }
+    internal enum PetActivity { None, Squat, DumbbellCurl, Wave, JumpingJack, Stretch }
 
     /// Drives where the pet is and what it's doing. Treats the taskbar-top
     /// (the primary monitor's work area) as the floor and other applications'
@@ -225,6 +225,9 @@ namespace DesktopPet
             {
                 PetActivity.Squat => 4.4,
                 PetActivity.DumbbellCurl => 6.6,
+                PetActivity.Wave => 3.0,
+                PetActivity.JumpingJack => 5.2,
+                PetActivity.Stretch => 1.0,
                 _ => 0,
             };
             ActivityPhase += dt * phaseSpeed;
@@ -251,20 +254,35 @@ namespace DesktopPet
         private void BeginIdle()
         {
             double roll = _rng.NextDouble();
-            if (roll < 0.35)
+            if (roll < 0.18)
             {
                 Activity = PetActivity.None;
                 _idleTimer = 1 + _rng.NextDouble() * 2.0;
             }
-            else if (roll < 0.68)
+            else if (roll < 0.34)
             {
                 Activity = PetActivity.Squat;
                 _idleTimer = 2.6 + _rng.NextDouble() * 2.2;
             }
-            else
+            else if (roll < 0.50)
             {
                 Activity = PetActivity.DumbbellCurl;
                 _idleTimer = 2.4 + _rng.NextDouble() * 2.4;
+            }
+            else if (roll < 0.67)
+            {
+                Activity = PetActivity.Wave;
+                _idleTimer = 1.8 + _rng.NextDouble() * 1.6;
+            }
+            else if (roll < 0.84)
+            {
+                Activity = PetActivity.JumpingJack;
+                _idleTimer = 2.8 + _rng.NextDouble() * 2.0;
+            }
+            else
+            {
+                Activity = PetActivity.Stretch;
+                _idleTimer = 3.0 + _rng.NextDouble() * 2.0;
             }
             ActivityPhase = 0;
             State = PetState.Idle;
