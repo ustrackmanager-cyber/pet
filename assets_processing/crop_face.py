@@ -68,6 +68,32 @@ scale = target_w / cropped.width
 target_h = int(cropped.height * scale)
 cropped = cropped.resize((target_w, target_h), Image.LANCZOS)
 
+# The photo's shoulders run full-bleed to the frame edges, much wider than
+# the drawn torso the renderer attaches below them -- left uncorrected they
+# stick out past it like airplane wings. Taper the alpha mask inward on the
+# bottom rows so the photo's shoulder width tapers down to roughly match the
+# renderer's torso width (PetRenderer's shoulder anchors sit ~22px in from
+# each edge of a 140px-wide display image, i.e. a ~110px half-width at the
+# same 320px-wide scale used here).
+arr2 = np.array(cropped).astype(np.float32)
+h2, w2, _ = arr2.shape
+alpha2 = arr2[:, :, 3]
+center = w2 / 2.0
+y0, y1 = int(h2 * 0.746), int(h2 * 0.920)  # taper band, tuned to this crop's proportions
+big_half = w2
+target_half = 110.0 * (w2 / 320.0)
+feather = 3.0
+ys2 = np.arange(h2, dtype=np.float32)
+xs2 = np.arange(w2, dtype=np.float32)
+t = np.clip((ys2 - y0) / (y1 - y0), 0, 1)
+limit = big_half + (target_half - big_half) * t
+dist = np.abs(xs2[None, :] - center) - limit[:, None]
+mult = np.clip(1 - dist / feather, 0, 1)
+mult = np.where(dist <= 0, 1.0, mult)
+alpha2 *= mult
+arr2[:, :, 3] = alpha2
+cropped = Image.fromarray(np.clip(arr2, 0, 255).astype(np.uint8), mode="RGBA")
+
 import os
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 cropped.save(OUT)
